@@ -1,0 +1,4 @@
+Nexora Technologies | Fictional demo policy | NX-06 | Version 1.0
+
+When does Nexora publish monthly payslips?
+Payroll publishes monthly payslips on the last working day of each month. Open Payroll and choose My Payslips. If a payslip is missing after one working day, contact Finance and specify the month. Keep bank details out of support tickets.

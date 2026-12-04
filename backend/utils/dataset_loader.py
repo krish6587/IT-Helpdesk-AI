@@ -90,12 +90,13 @@ async def load_datasets_on_startup():
 
     logger.info(" Loading datasets into vector store...")
 
-    # Try loading from HuggingFace, fall back to local data
-    bitext_loaded = await _load_bitext_dataset()
+    from config import settings
+    bitext_loaded = settings.DOWNLOAD_REFERENCE_DATASETS and await _load_bitext_dataset()
     if not bitext_loaded:
         await _load_fallback_kb()
 
-    await _load_ticket_examples()
+    if settings.DOWNLOAD_REFERENCE_DATASETS:
+        await _load_ticket_examples()
     logger.info(f" Dataset loading complete. Total docs: {get_doc_count()}")
 
 
@@ -107,7 +108,6 @@ async def _load_bitext_dataset() -> bool:
         dataset = load_dataset(
             "bitext/Bitext-customer-support-llm-chatbot-training-dataset",
             split="train",
-            trust_remote_code=True,
         )
         # Sample first 500 rows for speed
         sample = dataset.select(range(min(500, len(dataset))))
@@ -167,7 +167,6 @@ async def _load_ticket_examples():
         dataset = load_dataset(
             "Console-AI/IT-helpdesk-synthetic-tickets",
             split="train",
-            trust_remote_code=True,
         )
         texts = []
         metadatas = []

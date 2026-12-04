@@ -83,7 +83,7 @@ async def troubleshooting_node(state: AgentState) -> AgentState:
 
 
 async def ticket_node(state: AgentState) -> AgentState:
-    if not state.get("create_ticket") and not state.get("needs_escalation"):
+    if not state.get("create_ticket"):
         return state
 
     result = await ticket_agent(
@@ -122,7 +122,7 @@ async def response_node(state: AgentState) -> AgentState:
 # ──────────────────────────────────────────────
 
 def should_create_ticket(state: AgentState) -> str:
-    if state.get("create_ticket") or state.get("needs_escalation"):
+    if state.get("create_ticket"):
         return "ticket"
     return "response"
 

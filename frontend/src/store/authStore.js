@@ -40,7 +40,11 @@ const useAuthStore = create(
         }
       },
     }),
-    { name: 'auth-storage', partialize: (s) => ({ user: s.user, token: s.token, isAuthenticated: s.isAuthenticated }) }
+    {
+      name: 'auth-storage',
+      partialize: (s) => ({ user: s.user, token: s.token, isAuthenticated: s.isAuthenticated }),
+      onRehydrateStorage: () => (state) => state?.initAuth(),
+    }
   )
 )
 

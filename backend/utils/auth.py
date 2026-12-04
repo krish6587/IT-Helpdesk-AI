@@ -14,6 +14,8 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
+    if len(plain.encode("utf-8")) > 72:
+        return False
     return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
@@ -55,4 +57,10 @@ async def get_current_user(
 async def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role not in ["admin"]:
         raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
+
+
+async def get_support_staff(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role not in ("agent", "admin"):
+        raise HTTPException(status_code=403, detail="IT support access required")
     return current_user

@@ -1,0 +1,4 @@
+Nexora Technologies | Fictional demo policy | NX-05 | Version 1.0
+
+How do I request a software licence at Nexora?
+Send IT the software name, version, project, duration and business reason in a ticket. The department manager approves the cost. IT checks licence availability before installation. Return unused licences to IT at project closure.

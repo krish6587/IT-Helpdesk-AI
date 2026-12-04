@@ -29,7 +29,7 @@ async def seed():
             result = await db.execute(select(User).where(User.email == u["email"]))
             existing = result.scalar_one_or_none()
             if existing:
-                print(f"  ✓ User already exists: {u['email']}")
+                print(f"  = User already exists: {u['email']}")
                 continue
 
             user = User(

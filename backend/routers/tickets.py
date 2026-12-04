@@ -2,13 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from services.sla import deadlines, Feedback, Alert
 from typing import Optional
 from datetime import datetime
 import uuid
 
 from db.database import get_db, Ticket, TicketMessage, User
-from utils.auth import get_current_user, get_current_admin
+from utils.auth import get_current_user, get_support_staff
 
 router = APIRouter()
 
@@ -29,13 +30,14 @@ async def list_tickets(
     status: Optional[str] = None,
     priority: Optional[str] = None,
     category: Optional[str] = None,
+    mine: bool = False,
     skip: int = 0,
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     query = select(Ticket)
-    if current_user.role == "user":
+    if mine or current_user.role not in ("agent", "admin"):
         query = query.where(Ticket.requester_id == current_user.id)
     if status:
         query = query.where(Ticket.status == status)
@@ -47,10 +49,13 @@ async def list_tickets(
     query = query.order_by(Ticket.created_at.desc()).offset(skip).limit(limit)
     result = await db.execute(query)
     tickets = result.scalars().all()
+    times = await deadlines(db, tickets)
 
     return [
         {
             "id": t.id,
+            "sla": times[t.id],
+            "resolution": t.resolution,
             "ticket_number": t.ticket_number,
             "subject": t.subject,
             "description": t.description,
@@ -73,10 +78,13 @@ async def ticket_stats(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    total = await db.execute(select(func.count(Ticket.id)))
-    open_count = await db.execute(select(func.count(Ticket.id)).where(Ticket.status == "Open"))
-    escalated = await db.execute(select(func.count(Ticket.id)).where(Ticket.escalated == True))
-    resolved = await db.execute(select(func.count(Ticket.id)).where(Ticket.status == "Resolved"))
+    query = select(func.count(Ticket.id))
+    if current_user.role not in ("agent", "admin"):
+        query = query.where(Ticket.requester_id == current_user.id)
+    total = await db.execute(query)
+    open_count = await db.execute(query.where(Ticket.status == "Open"))
+    escalated = await db.execute(query.where(Ticket.escalated.is_(True)))
+    resolved = await db.execute(query.where(Ticket.status == "Resolved"))
 
     return {
         "total": total.scalar(),
@@ -100,7 +108,7 @@ async def get_ticket(
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    if current_user.role == "user" and ticket.requester_id != current_user.id:
+    if current_user.role not in ("agent", "admin") and ticket.requester_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
 
     return {
@@ -136,7 +144,7 @@ async def update_ticket(
     ticket_id: str,
     req: UpdateTicketRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_support_staff),
 ):
     result = await db.execute(select(Ticket).where(Ticket.id == ticket_id))
     ticket = result.scalar_one_or_none()
@@ -155,11 +163,31 @@ async def update_ticket(
         ticket.priority = req.priority
 
     ticket.updated_at = datetime.utcnow()
+    if ticket.requester_id:
+        db.add(Alert(key=str(uuid.uuid4()), recipient=ticket.requester_id,
+                     message=f"{ticket.ticket_number} · {ticket.status} · {ticket.assigned_to or 'Unassigned'}"))
     await db.commit()
     return {"updated": True, "ticket_number": ticket.ticket_number}
 
 
-# ── Ticket Messaging ─────────────────────────────────────
+class Rating(BaseModel):
+    score: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=1000)
+    reopen: bool = False
+
+
+@router.post("/{ticket_id}/feedback")
+async def feedback(ticket_id: str, body: Rating, db=Depends(get_db), user=Depends(get_current_user)):
+    from sqlalchemy import update
+    result = await db.execute(update(Ticket).where(Ticket.id == ticket_id,
+        Ticket.requester_id == user.id, Ticket.status == "Resolved").values(
+        status="Open" if body.reopen else "Closed", updated_at=datetime.utcnow(),
+        resolved_at=None if body.reopen else Ticket.resolved_at))
+    if result.rowcount != 1:
+        raise HTTPException(409, "Only your resolved tickets can be reviewed")
+    db.add(Feedback(ticket_id=ticket_id, score=body.score, comment=body.comment, reopened=body.reopen))
+    await db.commit()
+    return {"status": "Open" if body.reopen else "Closed"}
 
 
 @router.get("/{ticket_id}/messages")
@@ -173,7 +201,7 @@ async def get_ticket_messages(
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    if current_user.role == "user" and ticket.requester_id != current_user.id:
+    if current_user.role not in ("agent", "admin") and ticket.requester_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
 
     msgs = await db.execute(
@@ -208,7 +236,7 @@ async def send_ticket_message(
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    if current_user.role == "user" and ticket.requester_id != current_user.id:
+    if current_user.role not in ("agent", "admin") and ticket.requester_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
 
     msg = TicketMessage(
@@ -220,6 +248,9 @@ async def send_ticket_message(
         content=req.content,
     )
     db.add(msg)
+    if ticket.requester_id and ticket.requester_id != current_user.id:
+        db.add(Alert(key=msg.id, recipient=ticket.requester_id,
+                     message=f"{ticket.ticket_number} · New support message"))
 
     # Update ticket timestamp
     ticket.updated_at = datetime.utcnow()

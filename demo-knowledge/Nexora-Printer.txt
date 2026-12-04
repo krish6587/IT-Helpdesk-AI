@@ -1,0 +1,4 @@
+Nexora Technologies | Fictional demo policy | NX-07 | Version 1.0
+
+What should I do if the Nexora office printer is offline?
+Check the printer display for paper or toner alerts. Select the correct office printer and cancel only your own stalled print job. Try a one-page test print. If the printer remains offline, send IT the floor, printer label and error message.

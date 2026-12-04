@@ -1,0 +1,12 @@
+.git
+.venv
+**/.env
+**/.env.*
+**/venv
+**/node_modules
+**/dist
+**/chroma_data
+**/__pycache__
+**/*.db*
+**/*.sqlite*
+**/*.log

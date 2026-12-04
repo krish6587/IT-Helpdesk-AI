@@ -1,3 +1,7 @@
+## Nexora enterprise service desk development
+
+The enterprise development branch adds local service monitoring, grouped incident reports, synthetic payment reconciliation, and audited assistant lookups. See the [implementation plan](IMPLEMENTATION_PLAN.md), [development progress](PROGRESS.md), [Windows and Docker setup](INSTALLATION.md), and [demo guide](DEMO_GUIDE.md).
+
 <div align="center">
 
 #  IT Support Agent

@@ -10,8 +10,19 @@ from db.database import get_db, Conversation, Message, User
 from agents.orchestrator import run_agent_graph
 from agents.summary_agent import summary_agent
 from utils.auth import get_current_user
+from services.assistant_tools import run_read_tool
+from services.request_assistant import request_tool
 
 router = APIRouter()
+
+
+async def owned_conversation(db: AsyncSession, conversation_id: str, user_id: str):
+    conversation = await db.scalar(select(Conversation).where(
+        Conversation.id == conversation_id, Conversation.user_id == user_id,
+    ))
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
 
 
 class ChatRequest(BaseModel):
@@ -40,10 +51,7 @@ async def send_message(
     # Get or create conversation
     conversation_id = req.conversation_id
     if conversation_id:
-        result = await db.execute(select(Conversation).where(Conversation.id == conversation_id))
-        conversation = result.scalar_one_or_none()
-        if not conversation:
-            raise HTTPException(status_code=404, detail="Conversation not found")
+        conversation = await owned_conversation(db, conversation_id, current_user.id)
     else:
         conversation = Conversation(
             id=str(uuid.uuid4()),
@@ -73,15 +81,20 @@ async def send_message(
     all_messages = history_result.scalars().all()
     chat_history = [{"role": m.role, "content": m.content} for m in all_messages[:-1]]
 
-    # Run agent graph
-    result = await run_agent_graph(
-        query=req.message,
-        conversation_id=conversation_id,
-        user_id=current_user.id,
-        chat_history=chat_history,
-        db=db,
-        create_ticket=req.create_ticket,
-    )
+    result = None
+    if not req.create_ticket:
+        result = await request_tool(db, current_user, req.message, all_messages[:-1])
+        if result is None:
+            result = await run_read_tool(db, current_user.id, current_user.role, req.message)
+    if result is None:
+        result = await run_agent_graph(
+            query=req.message,
+            conversation_id=conversation_id,
+            user_id=current_user.id,
+            chat_history=chat_history,
+            db=db,
+            create_ticket=req.create_ticket,
+        )
 
     # Save assistant message
     assistant_msg = Message(
@@ -137,6 +150,7 @@ async def get_messages(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await owned_conversation(db, conversation_id, current_user.id)
     result = await db.execute(
         select(Message)
         .where(Message.conversation_id == conversation_id)
@@ -163,6 +177,7 @@ async def summarize_conversation(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await owned_conversation(db, conversation_id, current_user.id)
     result = await db.execute(
         select(Message)
         .where(Message.conversation_id == conversation_id)

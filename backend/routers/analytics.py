@@ -4,7 +4,7 @@ from sqlalchemy import select, func, case
 from datetime import datetime, timedelta
 
 from db.database import get_db, Ticket, Message, Conversation, User
-from utils.auth import get_current_user
+from utils.auth import get_current_admin
 
 router = APIRouter()
 
@@ -12,7 +12,7 @@ router = APIRouter()
 @router.get("/dashboard")
 async def get_dashboard(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     # Ticket counts by status
     status_counts = await db.execute(

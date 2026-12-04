@@ -7,7 +7,10 @@ import TicketsPage from './pages/TicketsPage'
 import MyTicketsPage from './pages/MyTicketsPage'
 import AnalyticsPage from './pages/AnalyticsPage'
 import DocumentsPage from './pages/DocumentsPage'
+import Workflows from './pages/Workflows'
 import Layout from './components/Layout'
+import OperationsPage from './pages/OperationsPage'
+import BusinessOperationsPage from './pages/BusinessOperationsPage'
 
 function PrivateRoute({ children }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -30,10 +33,18 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
-        <Route index element={<Navigate to="/chat" replace />} />
+        <Route index element={<Navigate to="/overview" replace />} />
+        {['overview', 'requests', 'assets', 'notifications'].map(path =>
+          <Route key={path} path={path} element={<Workflows page={path} />} />)}
+        {['approvals', 'onboarding', 'audit'].map(path =>
+          <Route key={path} path={path} element={<RoleRoute roles={path === 'audit' ? ['admin'] : path === 'approvals' ? ['manager', 'admin'] : ['manager', 'agent', 'admin']}><Workflows page={path} /></RoleRoute>} />)}
+        <Route path="people" element={<RoleRoute roles={['admin']}><Workflows page="people" /></RoleRoute>} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="chat/:conversationId" element={<ChatPage />} />
         <Route path="my-tickets" element={<MyTicketsPage />} />
+        <Route path="service-health" element={<OperationsPage />} />
+        <Route path="incidents" element={<OperationsPage showIncidents />} />
+        <Route path="business-operations" element={<RoleRoute roles={['agent', 'admin']}><BusinessOperationsPage /></RoleRoute>} />
         <Route path="tickets" element={<RoleRoute roles={['agent', 'admin']}><TicketsPage /></RoleRoute>} />
         <Route path="analytics" element={<RoleRoute roles={['admin']}><AnalyticsPage /></RoleRoute>} />
         <Route path="documents" element={<RoleRoute roles={['agent', 'admin']}><DocumentsPage /></RoleRoute>} />

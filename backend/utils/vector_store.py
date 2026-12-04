@@ -1,9 +1,9 @@
 import chromadb
-from chromadb.api.types import Documents, EmbeddingFunction, Embeddings, Space
+from chromadb.api.types import Documents, EmbeddingFunction, Embeddings
 from chromadb.config import Settings as ChromaSettings
 import logging
 import re
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Literal
 import hashlib
 import numpy as np
 
@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 # Global ChromaDB client
 _client = None
 _collection = None
+Space = Literal["cosine", "l2", "ip"]
 
 
 class LocalHashEmbeddingFunction(EmbeddingFunction[Documents]):

@@ -26,6 +26,10 @@ class TokenResponse(BaseModel):
 
 @router.post("/register", response_model=TokenResponse)
 async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    if req.role != "user":
+        raise HTTPException(status_code=403, detail="Public registration is for employees")
+    if not 8 <= len(req.password.encode("utf-8")) <= 72:
+        raise HTTPException(status_code=422, detail="Password must be 8 to 72 UTF-8 bytes")
     result = await db.execute(select(User).where(User.email == req.email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email already registered")

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Ticket, Send, MessageSquare, X, User, Shield, Clock, CheckCircle, AlertTriangle, ChevronLeft, Bot } from 'lucide-react'
-import { getTickets, getTicketMessages, sendTicketMessage } from '../api'
+import api, { getTickets, getTicketMessages, sendTicketMessage } from '../api'
 import useAuthStore from '../store/authStore'
 import toast from 'react-hot-toast'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -49,7 +49,7 @@ export default function MyTicketsPage() {
   const loadTickets = async () => {
     setLoading(true)
     try {
-      const { data } = await getTickets()
+      const { data } = await getTickets({ mine: true })
       setTickets(data)
     } catch { toast.error('Failed to load tickets') }
     finally { setLoading(false) }
@@ -120,6 +120,31 @@ export default function MyTicketsPage() {
           </div>
         </div>
 
+        {selectedTicket.sla && !['Closed','Resolved'].includes(selectedTicket.status) && (
+          <div className="px-6 py-2 text-xs text-slate-300">
+            {selectedTicket.sla.first_response ? 'First response received' : 'Response due ' + new Date(selectedTicket.sla.response_due + 'Z').toLocaleString()}
+            {' · Resolution due ' + new Date(selectedTicket.sla.resolution_due + 'Z').toLocaleString()}
+          </div>
+        )}
+        {selectedTicket.status === 'Resolved' && <form className="p-4 space-y-2 text-sm text-slate-200" onSubmit={async e => {
+          e.preventDefault()
+          const body = Object.fromEntries(new FormData(e.currentTarget))
+          body.reopen = e.nativeEvent.submitter.value === 'reopen'
+          try {
+            await api.post('/tickets/' + selectedTicket.id + '/feedback', body)
+            setSelectedTicket(null)
+            loadTickets()
+            toast.success(body.reopen ? 'Ticket reopened' : 'Resolution confirmed')
+          } catch { toast.error('Could not save feedback') }
+        }}>
+          <p>{selectedTicket.resolution || 'Review the resolution from IT.'}</p>
+          <select className="bg-slate-800 p-2" name="score" aria-label="Satisfaction" required defaultValue="">
+            <option value="">Rate support</option>{[1,2,3,4,5].map(i => <option key={i}>{i}</option>)}
+          </select>
+          <input className="bg-slate-800 p-2" name="comment" placeholder="Feedback" />
+          <button className="btn-primary" value="close">Confirm and close</button>
+          <button className="ml-3" value="reopen">Reopen</button>
+        </form>}
         {/* Ticket description */}
         {selectedTicket.description && (
           <div className="px-6 py-3 border-b border-slate-800 bg-slate-900/30">

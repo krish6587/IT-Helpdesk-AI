@@ -1,0 +1,4 @@
+Nexora Technologies | Fictional demo policy | NX-04 | Version 1.0
+
+How do I request a new laptop at Nexora?
+Send IT a support ticket with your project name, business justification and required date. Department manager approval is required. IT checks available stock and records the serial number at handover. The target is 3 working days after approval, subject to stock.

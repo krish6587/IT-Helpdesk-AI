@@ -7,7 +7,7 @@ import hashlib
 
 from db.database import get_db, KnowledgeDocument, User
 from utils.vector_store import add_documents, get_doc_count
-from utils.auth import get_current_user
+from utils.auth import get_current_user, get_support_staff
 
 router = APIRouter()
 
@@ -16,7 +16,7 @@ router = APIRouter()
 async def upload_document(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_support_staff),
 ):
     """Upload a text or PDF document to the knowledge base."""
     if not file.filename.endswith((".txt", ".md", ".pdf")):
@@ -39,6 +39,10 @@ async def upload_document(
     if not text.strip():
         raise HTTPException(status_code=400, detail="Document appears to be empty")
 
+    duplicate = await db.scalar(select(KnowledgeDocument.id).where(
+        KnowledgeDocument.content == text, KnowledgeDocument.source == "upload"))
+    if duplicate:
+        raise HTTPException(409, "This document is already indexed")
     # Chunk the text
     chunks = _chunk_text(text, chunk_size=500, overlap=50)
 
@@ -51,7 +55,7 @@ async def upload_document(
     doc = KnowledgeDocument(
         id=str(uuid.uuid4()),
         title=file.filename,
-        content=text[:2000],
+        content=text,
         source="upload",
         chunk_count=len(chunks),
     )

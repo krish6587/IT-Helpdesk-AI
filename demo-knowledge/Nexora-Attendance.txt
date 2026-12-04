@@ -1,0 +1,4 @@
+Nexora Technologies | Fictional demo policy | NX-03 | Version 1.0
+
+How do I correct a missed attendance punch at Nexora?
+Open Attendance, select My Timesheet, choose the date and select Request correction. Enter the actual start and end times and a reason within 48 hours. Your manager reviews the correction. During an outage record the time and submit a report in Service Health.

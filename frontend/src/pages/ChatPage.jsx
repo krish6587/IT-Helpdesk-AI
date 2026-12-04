@@ -22,12 +22,6 @@ function TypingIndicator() {
   )
 }
 
-function ConfidenceBadge({ confidence }) {
-  const pct = Math.round((confidence || 0) * 100)
-  const color = pct >= 70 ? 'text-emerald-400' : pct >= 40 ? 'text-amber-400' : 'text-red-400'
-  return <span className={`text-xs ${color} font-mono`}>{pct}% confidence</span>
-}
-
 function MessageBubble({ msg }) {
   const isUser = msg.role === 'user'
   return (
@@ -55,7 +49,6 @@ function MessageBubble({ msg }) {
         </div>
         {!isUser && (
           <div className="flex items-center gap-3 mt-1.5 px-1">
-            {msg.confidence != null && <ConfidenceBadge confidence={msg.confidence} />}
             {msg.agent_used && (
               <span className="text-xs text-slate-600 capitalize">{msg.agent_used} agent</span>
             )}
@@ -137,7 +130,7 @@ export default function ChatPage() {
         },
       ])
       if (data.ticket) toast.success(`Ticket ${data.ticket.ticket_number} created`)
-      if (data.needs_escalation && !data.ticket) toast('Low confidence — consider creating a ticket', { icon: '⚠️' })
+      if (data.needs_escalation && !data.ticket) toast('IT support can review this question. Select Create ticket to request help.', { icon: '⚠️' })
       loadConversations()
     } catch (err) {
       toast.error('Failed to send message')

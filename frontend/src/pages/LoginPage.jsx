@@ -25,7 +25,7 @@ export default function LoginPage() {
         await register(name, email, password)
         toast.success('Account created!')
       }
-      navigate('/chat')
+      navigate('/overview')
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Authentication failed')
     } finally {
@@ -99,7 +99,7 @@ export default function LoginPage() {
 
           {mode === 'login' && (
             <p className="text-xs text-slate-600 text-center mt-4">
-              Demo: admin@company.com / admin123
+              Use your service desk account
             </p>
           )}
         </div>

@@ -1,4 +1,9 @@
-version: "3.9"
+x-demo-service: &demo-service
+  image: nexora-helpdesk-backend:local
+  pull_policy: never
+  command: ["uvicorn", "demo_service:app", "--host", "0.0.0.0", "--port", "8080"]
+  networks: [demo]
+  depends_on: [backend]
 
 services:
   postgres:
@@ -8,23 +13,13 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: helpdesk
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
       retries: 5
 
   zookeeper:
@@ -48,20 +43,21 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
 
   backend:
+    image: nexora-helpdesk-backend:local
     build:
       context: ./backend
       dockerfile: Dockerfile
     ports:
-      - "8000:8000"
-    env_file:
-      - ./backend/.env
+      - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/helpdesk
-      REDIS_URL: redis://redis:6379
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      MONITOR_ENABLED: "true"
+      DEMO_CONTROLS_ENABLED: "true"
+    networks: [default, demo]
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     volumes:
       - ./backend:/app
@@ -72,9 +68,29 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       - backend
+
+  demo-attendance:
+    <<: *demo-service
+    environment: {DEMO_SERVICE_ID: attendance}
+  demo-payroll:
+    <<: *demo-service
+    environment: {DEMO_SERVICE_ID: payroll}
+  demo-erp:
+    <<: *demo-service
+    environment: {DEMO_SERVICE_ID: erp}
+  demo-orders:
+    <<: *demo-service
+    environment: {DEMO_SERVICE_ID: orders}
+  demo-notifications:
+    <<: *demo-service
+    environment: {DEMO_SERVICE_ID: notifications}
+
+networks:
+  demo:
+    internal: true
 
 volumes:
   postgres_data:

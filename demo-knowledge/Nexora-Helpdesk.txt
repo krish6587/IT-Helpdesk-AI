@@ -1,0 +1,4 @@
+Nexora Technologies | Fictional demo policy | NX-08 | Version 1.0
+
+What are Nexora IT helpdesk working hours?
+The IT helpdesk operates Monday to Friday from 9:00 AM to 6:00 PM IST, excluding company holidays. Submit a ticket anytime. For a shared outage, check Service Health and attach an impact report to the active incident.
