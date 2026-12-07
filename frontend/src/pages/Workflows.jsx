@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../api'
 import useAuthStore from '../store/authStore'
@@ -10,10 +11,39 @@ const field = 'min-w-0 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2
 const button = 'rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50'
 const card = 'rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-3'
 const time = value => new Date(value + 'Z').toLocaleString()
+const entryKey = e => e.key != null ? 'alert:' + e.key : 'event:' + e.id
+
+function readHidden(key) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(key) || '[]'))
+  } catch { return new Set() }
+}
 
 export default function Workflows({ page }) {
+  const [, redraw] = useState(0)
   const user = useAuthStore(s => s.user)
-  const [data, setData] = useState(null)
+  const [raw, setData] = useState(null)
+  const storageKey = 'helpdesk:hidden:' + user.id + (page === 'audit' ? ':audit' : ':notifications')
+  const hidden = readHidden(storageKey)
+  const visible = e => !hidden.has(entryKey(e))
+  const data = raw && (page === 'audit'
+    ? { ...raw, timeline: raw.timeline.filter(visible) }
+    : { ...raw, alerts: raw.alerts.filter(visible), notifications: raw.notifications.filter(visible) })
+
+  function changeVisibility(entry, remove) {
+    const ids = readHidden(storageKey)
+    if (remove) ids.add(entryKey(entry))
+    else ids.delete(entryKey(entry))
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...ids]))
+    } catch { toast.error('Unable to save this change in your browser.'); return }
+    redraw(n => n + 1)
+    if (remove) toast(t => <span>Removed from this browser.
+      <button className="ml-3 font-semibold underline" onClick={() => {
+        toast.dismiss(t.id)
+        changeVisibility(entry, false)
+      }}>Undo</button></span>, { duration: 6000 })
+  }
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
@@ -180,7 +210,14 @@ export default function Workflows({ page }) {
       {['audit','notifications'].includes(page) && <>
         {page === 'notifications' && <button disabled={busy} className={button} onClick={() => send('/read', {})}>Mark all read</button>}
         {!events.length && <p>No updates yet.</p>}
-        {events.map(e => <article key={e.key || e.id} className={card}><p>{e.message}</p>
+        {events.map(e => <article key={entryKey(e)} className={card}>
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 break-words">{e.message}</p>
+            <button type="button" title="Remove from this list on this browser"
+              aria-label={'Remove ' + e.message}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:border-rose-400 hover:text-rose-300"
+              onClick={() => changeVisibility(e, true)}><X size={14} aria-hidden="true" />Remove</button>
+          </div>
           <p className="text-xs text-slate-400 break-all">{time(e.created)} · {e.request_id} {page === 'audit' && ' · Actor ' + e.actor}</p></article>)}
       </>}
     </div>
