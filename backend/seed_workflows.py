@@ -1,8 +1,8 @@
 import asyncio
-from datetime import date
+from demo_inventory import seed_inventory
 from sqlalchemy import select
 from db.database import AsyncSessionLocal, User, init_db
-from db.workflows import Membership, Asset
+from db.workflows import Membership
 from utils.auth import get_password_hash
 from config import settings
 
@@ -23,14 +23,7 @@ async def seed():
             if not await db.get(Membership, user.id):
                 db.add(Membership(user_id=user.id, department="IT Support" if user.role in
                                   ("agent", "admin") else "Engineering"))
-        for i in range(190):
-            serial = f"NX-{i+1:04}"
-            if await db.get(Asset, serial):
-                continue
-            kind, model = ("Software licence", "Office suite") if i >= 150 else [
-                ("Laptop", "ThinkPad E14"), ("Desktop", "OptiPlex"), ("Monitor", "P2422H"),
-                ("Keyboard", "K120"), ("Headset", "H390"), ("Mobile", "Galaxy A35")][i % 6]
-            db.add(Asset(serial=serial, kind=kind, model=model, expiry=date(2028, 12, 31)))
+        await seed_inventory(db)
 
 
 if __name__ == "__main__":
