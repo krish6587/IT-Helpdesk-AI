@@ -4,7 +4,7 @@ from sqlalchemy import select, update, func
 from sqlalchemy.exc import IntegrityError
 
 from db.database import User
-from db.workflows import Asset, Membership, Request, Task, Event
+from db.workflows import Asset, Membership, Request, Task, Event, OnboardingLink
 
 CATALOG = ["Laptop allocation", "Laptop replacement", "Software installation",
            "Software licence", "Project access", "Shared workspace access",
@@ -133,7 +133,47 @@ async def transition(db, user, request_id, action, note, serial, task_id):
             req.status = "Completed"
     else:
         raise HTTPException(409, "Action unavailable for this role or request state")
+    if action == "complete" and req.kind in INVENTORY:
+        await sync_assets(db, req.employee, user)
+    if action == "task" and req.kind == "Employee onboarding":
+        link = await db.get(OnboardingLink, req.id)
+        if link:
+            await sync_assets(db, link.employee_id, user)
     if req.status in ("Completed", "Rejected"):
         req.active_key = None
     await log(db, req, user, f"{req.status} {note}", "agent" if req.status == "Approved" else None)
 
+
+
+async def sync_assets(db, employee, actor):
+    await db.flush()
+    rows = await db.scalars(select(Request).join(OnboardingLink).where(
+        OnboardingLink.employee_id == employee, Request.status == "In progress",
+        Request.kind == "Employee onboarding").order_by(Request.id).with_for_update())
+    for req in rows:
+        tasks = list(await db.scalars(select(Task).where(Task.request_id == req.id)))
+        if not any(t.title == "Manager approval" and t.evidence for t in tasks):
+            continue
+        assets = await db.scalars(select(Asset).where(Asset.owner == employee,
+                                  Asset.condition == "Good").order_by(Asset.serial))
+        owned = {a.kind: a.serial for a in assets}
+        for task in tasks:
+            kind = {"Laptop allocation": "Laptop", "Software allocation": "Software licence"}.get(task.title)
+            if kind in owned and not task.evidence:
+                task.owner = actor.id
+                task.evidence = "Verified assignment: " + owned[kind]
+                await log(db, req, actor, task.title + " - " + task.evidence)
+
+
+async def link_employee(db, user, req, employee):
+    target = await db.get(User, employee)
+    if not target or target.role != "user" or user.role not in ("admin", "manager"):
+        raise HTTPException(403, "Select an eligible employee")
+    dept = await department(db, target)
+    if user.role == "manager" and (dept == "Unassigned" or dept != req.department or dept != await department(db, user)):
+        raise HTTPException(403, "Select an employee in your department")
+    if req.kind != "Employee onboarding" or req.status != "In progress" or await db.get(OnboardingLink, req.id):
+        raise HTTPException(409, "This onboarding cannot be linked")
+    db.add(OnboardingLink(request_id=req.id, employee_id=employee))
+    await log(db, req, user, "Linked employee " + target.name)
+    await sync_assets(db, employee, user)

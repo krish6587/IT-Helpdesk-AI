@@ -58,3 +58,9 @@ class Event(OperationsBase):
     created: Mapped[datetime] = mapped_column(default=datetime.utcnow)
     seen: Mapped[bool] = mapped_column(default=False)
 
+
+
+class OnboardingLink(OperationsBase):
+    __tablename__ = "onboarding_links"
+    request_id: Mapped[str] = mapped_column(ForeignKey("service_requests.id"), primary_key=True)
+    employee_id: Mapped[str] = mapped_column(index=True)

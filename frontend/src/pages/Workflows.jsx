@@ -47,6 +47,11 @@ export default function Workflows({ page }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
+  const [joining, setJoining] = useState(true)
+  const employees = <select required className={field + ' max-w-full'} name="employee_id" aria-label="Registered employee">
+    <option value="">Select registered employee</option>
+    {data?.candidates?.map(e => <option key={e.id} value={e.id}>{e.name} - {e.email}</option>)}
+  </select>
   const staff = ['admin', 'agent'].includes(user.role)
   const manager = ['admin', 'manager'].includes(user.role)
   const onboarding = page === 'onboarding'
@@ -60,6 +65,7 @@ export default function Workflows({ page }) {
     } catch { setError('Unable to load your service desk. Refresh or sign in again.') }
   }
   useEffect(() => {
+    setJoining(true)
     setSearch('')
     load()
     const timer = setInterval(load, 15000)
@@ -70,6 +76,7 @@ export default function Workflows({ page }) {
     setBusy(true)
     try {
       await api.post('/workflows' + path, body)
+      if (form?.elements.kind) setJoining(true)
       form?.reset()
       toast.success('Saved')
       await load()
@@ -151,12 +158,13 @@ export default function Workflows({ page }) {
           send('', Object.fromEntries(new FormData(e.currentTarget)), e.currentTarget)
         }}>
           <div className="flex flex-wrap gap-3">
-            <select aria-label="Request type" className={field} name="kind">
+            <select onChange={e => setJoining(e.target.value === "Employee onboarding")} aria-label="Request type" className={field} name="kind">
               {data.catalog.filter(k => k.startsWith('Employee ') === onboarding).map(k => <option key={k}>{k}</option>)}
             </select>
             <select className={field} name="priority" aria-label="Priority" defaultValue="P3">
               {['P1','P2','P3','P4'].map(p => <option key={p}>{p}</option>)}
             </select>
+            {onboarding && joining && employees}
             {onboarding && <label>Joining or exit date <input className={field} type="date" name="due" required /></label>}
           </div>
           <textarea required minLength={5} maxLength={1000} className={field + ' w-full'} name="reason"
@@ -174,10 +182,18 @@ export default function Workflows({ page }) {
           const canComplete = staff && r.status === 'Approved'
           const canTask = next && (user.role === 'admin' || (next.team === 'Manager' ? manager : staff))
           return <article key={r.id} className={card}>
-            <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">{r.kind} · {data.names[r.employee]}</h2>
+            <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">{r.kind} · {onboarding && "Requested by "}{data.names[r.employee]}</h2>
               <span className="text-blue-300">{r.status}</span></div>
             <p className="break-words">{r.reason}</p>
             <p className="text-xs text-slate-400 break-all">{r.id} · {r.priority} · Due {r.due} · {r.department}</p>
+            {r.kind === 'Employee onboarding' && (data.linked?.[r.id]
+              ? <p>Employee: {data.linked[r.id]}</p>
+              : manager && r.status === 'In progress' && <form className="flex flex-wrap gap-2" onSubmit={e => {
+                e.preventDefault()
+                const select = e.currentTarget.elements.employee_id
+                if (window.confirm('Link ' + select.selectedOptions[0].text + ' and verify assigned assets? This link is permanent.'))
+                  send('/' + r.id + '/employee', { employee_id: select.value })
+              }}>{employees}<button className={button} disabled={busy}>Link employee</button></form>)}
             {!!tasks.length && <div><p>{Math.round(tasks.filter(t => t.evidence).length * 100 / tasks.length)}% completed</p>
               {tasks.map(t => <p className="text-sm py-1" key={t.id}>{t.evidence ? '✓' : '○'} {t.title} · {t.team} {t.evidence}</p>)}</div>}
             <details><summary className="cursor-pointer text-sm text-blue-300">Activity history</summary>

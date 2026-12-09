@@ -5,8 +5,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 
 from db.database import User, get_db
-from db.workflows import Asset, Request, Task, Event, Membership
-from services.workflows import CATALOG, STAFF, department, submit, transition
+from db.workflows import OnboardingLink, Asset, Request, Task, Event, Membership
+from services.workflows import link_employee, CATALOG, STAFF, department, submit, transition
 from utils.auth import get_current_user, get_current_admin
 from services.sla import Policy, Alert, policies
 
@@ -17,6 +17,7 @@ class Submission(BaseModel):
     kind: str
     reason: str = Field(min_length=5, max_length=1000)
     priority: Literal["P1", "P2", "P3", "P4"] = "P3"
+    employee_id: str | None = None
     due: date | None = None
 
 
@@ -45,7 +46,15 @@ async def dashboard(db=Depends(get_db), user=Depends(get_current_user)):
         User.id.in_([r.employee for r in requests])))).all())
     alerts = list(await db.scalars(select(Alert).where(Alert.recipient == user.id)
                   .order_by(Alert.created.desc()).limit(100)))
-    return dict(alerts=alerts, policies=await policies(db), department=dept, catalog=CATALOG, requests=requests, names=names,
+    candidates = []
+    if user.role in ("admin", "manager"):
+        q = select(User.id, User.name, User.email).where(User.role == "user")
+        if user.role == "manager":
+            q = q.join(Membership, Membership.user_id == User.id).where(Membership.department == dept)
+        candidates = [dict(row) for row in (await db.execute(q.order_by(User.name))).mappings()]
+    linked = dict((await db.execute(select(OnboardingLink.request_id, User.name).join(
+        User, User.id == OnboardingLink.employee_id).where(OnboardingLink.request_id.in_(ids)))).all())
+    return dict(candidates=candidates, linked=linked, alerts=alerts, policies=await policies(db), department=dept, catalog=CATALOG, requests=requests, names=names,
                 assets=list(await db.scalars(assets.order_by(Asset.serial))),
                 tasks=list(await db.scalars(select(Task).where(Task.request_id.in_(ids)).order_by(Task.position))),
                 timeline=list(await db.scalars(events.join(Request).where(
@@ -55,7 +64,9 @@ async def dashboard(db=Depends(get_db), user=Depends(get_current_user)):
 
 @router.post("")
 async def create(body: Submission, db=Depends(get_db), user=Depends(get_current_user)):
-    req = await submit(db, user, **body.model_dump())
+    req = await submit(db, user, **body.model_dump(exclude={"employee_id"}))
+    if body.employee_id and body.kind == "Employee onboarding":
+        await link_employee(db, user, req, body.employee_id)
     await db.commit()
     return req
 
@@ -117,3 +128,17 @@ async def act(request_id: str, body: Action, db=Depends(get_db), user=Depends(ge
     await db.commit()
     return {"updated": True}
 
+
+
+class LinkEmployee(BaseModel):
+    employee_id: str
+
+
+@router.post("/{request_id}/employee")
+async def attach(request_id: str, body: LinkEmployee, db=Depends(get_db), user=Depends(get_current_user)):
+    req = await db.get(Request, request_id, with_for_update=True)
+    if not req:
+        raise HTTPException(404, "Request unavailable")
+    await link_employee(db, user, req, body.employee_id)
+    await db.commit()
+    return {"linked": True}
