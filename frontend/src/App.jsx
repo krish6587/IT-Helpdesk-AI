@@ -10,7 +10,7 @@ import DocumentsPage from './pages/DocumentsPage'
 import Workflows from './pages/Workflows'
 import Layout from './components/Layout'
 import OperationsPage from './pages/OperationsPage'
-import BusinessOperationsPage from './pages/BusinessOperationsPage'
+import { Backups } from './pages/DeskTools'
 
 function PrivateRoute({ children }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -44,7 +44,7 @@ export default function App() {
         <Route path="my-tickets" element={<MyTicketsPage />} />
         <Route path="service-health" element={<OperationsPage />} />
         <Route path="incidents" element={<OperationsPage showIncidents />} />
-        <Route path="business-operations" element={<RoleRoute roles={['agent', 'admin']}><BusinessOperationsPage /></RoleRoute>} />
+        <Route path="backups" element={<RoleRoute roles={['admin']}><Backups /></RoleRoute>} />
         <Route path="tickets" element={<RoleRoute roles={['agent', 'admin']}><TicketsPage /></RoleRoute>} />
         <Route path="analytics" element={<RoleRoute roles={['admin']}><AnalyticsPage /></RoleRoute>} />
         <Route path="documents" element={<RoleRoute roles={['agent', 'admin']}><DocumentsPage /></RoleRoute>} />

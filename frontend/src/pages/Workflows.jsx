@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../api'
+import { Inventory, Code, RequestStats } from './DeskTools'
 import useAuthStore from '../store/authStore'
 
 const titles = { people: 'People & Roles', overview: 'Overview', requests: 'Service Requests', onboarding: 'Employee Onboarding & Offboarding',
@@ -59,7 +60,7 @@ export default function Workflows({ page }) {
   async function load() {
     try {
       const result = await api.get('/workflows')
-      if (page === 'people') result.data.people = (await api.get('/workflows/people')).data
+      if (page === 'people' || (page === 'assets' && user.role === 'admin')) result.data.people = (await api.get('/workflows/people')).data
       setData(result.data)
       setError('')
     } catch { setError('Unable to load your service desk. Refresh or sign in again.') }
@@ -107,6 +108,7 @@ export default function Workflows({ page }) {
       <header><p className="text-sm text-slate-400">{data.department} / {user.name}</p>
         <h1 className="text-2xl font-semibold mt-2">{titles[page]}</h1></header>
       {error && <p role="alert">{error}</p>}
+      {page === 'requests' && user.role === 'admin' && <RequestStats rows={data.requests.filter(r => !r.kind.startsWith('Employee '))} search={setSearch} />}
       {page === 'people' && data.people?.map(person =>
         <form key={person.id} className={card} onSubmit={async e => {
           e.preventDefault()
@@ -118,6 +120,7 @@ export default function Workflows({ page }) {
           } catch { toast.error('Unable to update employee') }
         }}>
           <h2>{person.name} · {person.email}</h2>
+          <Code person={person} />
           <div className="flex flex-wrap gap-3">
             <select name="role" aria-label="Role" className={field} defaultValue={person.role}>
               {['user','manager','agent','admin'].map(role => <option key={role}>{role}</option>)}
@@ -152,7 +155,7 @@ export default function Workflows({ page }) {
       </>}
       {['requests','approvals','onboarding','assets'].includes(page) &&
         <input className={field + ' w-full'} aria-label="Search" placeholder="Search records…" value={search} onChange={e => setSearch(e.target.value)} />}
-      {(page === 'requests' || (onboarding && manager)) &&
+      {((page === 'requests' && user.role !== 'admin') || (onboarding && manager)) &&
         <form key={page} className={card} onSubmit={e => {
           e.preventDefault()
           send('', Object.fromEntries(new FormData(e.currentTarget)), e.currentTarget)
@@ -194,6 +197,12 @@ export default function Workflows({ page }) {
                 if (window.confirm('Link ' + select.selectedOptions[0].text + ' and verify assigned assets? This link is permanent.'))
                   send('/' + r.id + '/employee', { employee_id: select.value })
               }}>{employees}<button className={button} disabled={busy}>Link employee</button></form>)}
+            {user.role === 'admin' && <details className="text-sm text-slate-400">
+              <summary className="cursor-pointer text-blue-300">Email preview</summary>
+              <p className="mt-2">Subject: Service request update</p>
+              <p>Your service request status is {r.status}. Sign in to the helpdesk for details.</p>
+              <p className="mt-2 text-xs">Preview only. Delivery requires a configured mail server and an approved recipient.</p>
+            </details>}
             {!!tasks.length && <div><p>{Math.round(tasks.filter(t => t.evidence).length * 100 / tasks.length)}% completed</p>
               {tasks.map(t => <p className="text-sm py-1" key={t.id}>{t.evidence ? '✓' : '○'} {t.title} · {t.team} {t.evidence}</p>)}</div>}
             <details><summary className="cursor-pointer text-sm text-blue-300">Activity history</summary>
@@ -217,7 +226,8 @@ export default function Workflows({ page }) {
           </article>
         })}
       </>}
-      {page === 'assets' && <>
+      {page === 'assets' && user.role === 'admin' && <Inventory assets={assets} people={data.people || []} reload={load} />}
+      {page === 'assets' && user.role !== 'admin' && <>
         <p>{assets.length} assets · {assets.filter(a => a.owner).length} assigned</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{assets.map(a => <article key={a.serial} className={card}>
           <h2>{a.kind} · {a.serial}</h2><p>{a.model}</p><p className="text-sm text-slate-300">{a.owner ? 'Assigned' : a.condition === 'Good' ? 'Available' : a.condition} · Expiry {a.expiry}</p>

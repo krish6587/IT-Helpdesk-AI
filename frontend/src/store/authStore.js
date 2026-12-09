@@ -33,17 +33,23 @@ const useAuthStore = create(
         delete api.defaults.headers.common['Authorization']
       },
 
-      initAuth: () => {
+      initAuth: async () => {
         const { token } = get()
         if (token) {
           api.defaults.headers.common['Authorization'] = `Bearer ${token}`
+          try {
+            const { data } = await api.get('/auth/me')
+            if (get().token === token) set({ user: data })
+          } catch (error) {
+            if (get().token === token && error.response?.status === 401) get().logout()
+          }
         }
       },
     }),
     {
       name: 'auth-storage',
       partialize: (s) => ({ user: s.user, token: s.token, isAuthenticated: s.isAuthenticated }),
-      onRehydrateStorage: () => (state) => state?.initAuth(),
+
     }
   )
 )

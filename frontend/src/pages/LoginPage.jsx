@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Bot, Eye, EyeOff } from 'lucide-react'
 import useAuthStore from '../store/authStore'
 import toast from 'react-hot-toast'
+import { Reset } from './DeskTools'
 
 export default function LoginPage() {
   const [mode, setMode] = useState('login') // login | register
@@ -65,7 +66,7 @@ export default function LoginPage() {
             ))}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+           {mode === 'reset' ? <Reset done={() => { setPassword(''); setMode('login') }} /> : <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <div>
                 <label className="block text-xs text-slate-400 mb-1.5">Full Name</label>
@@ -95,11 +96,11 @@ export default function LoginPage() {
             <button type="submit" disabled={loading} className="btn-primary w-full py-2.5 mt-2">
               {loading ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
-          </form>
+          </form>}
 
           {mode === 'login' && (
             <p className="text-xs text-slate-600 text-center mt-4">
-              Use your service desk account
+              <button className="text-blue-400" onClick={() => setMode('reset')}>Forgot password?</button>
             </p>
           )}
         </div>

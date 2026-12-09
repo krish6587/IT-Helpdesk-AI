@@ -1,6 +1,7 @@
 from datetime import date
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from services.mail import deliver
+from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 
@@ -63,11 +64,12 @@ async def dashboard(db=Depends(get_db), user=Depends(get_current_user)):
 
 
 @router.post("")
-async def create(body: Submission, db=Depends(get_db), user=Depends(get_current_user)):
+async def create(body: Submission, background: BackgroundTasks, db=Depends(get_db), user=Depends(get_current_user)):
     req = await submit(db, user, **body.model_dump(exclude={"employee_id"}))
     if body.employee_id and body.kind == "Employee onboarding":
         await link_employee(db, user, req, body.employee_id)
     await db.commit()
+    background.add_task(deliver, user.email, req.status)
     return req
 
 
@@ -123,9 +125,12 @@ async def assign(person_id: str, body: Assignment, db=Depends(get_db), user=Depe
 
 
 @router.post("/{request_id}")
-async def act(request_id: str, body: Action, db=Depends(get_db), user=Depends(get_current_user)):
+async def act(request_id: str, body: Action, background: BackgroundTasks, db=Depends(get_db), user=Depends(get_current_user)):
     await transition(db, user, request_id, body.action, body.note.strip(), body.serial, body.task_id)
+    req = await db.get(Request, request_id)
+    address = await db.scalar(select(User.email).where(User.id == req.employee))
     await db.commit()
+    background.add_task(deliver, address, req.status)
     return {"updated": True}
 
 

@@ -4,12 +4,12 @@ from contextlib import asynccontextmanager
 import asyncio
 import logging
 
-from routers import chat, tickets, documents, analytics, auth, operations, business
-from routers import workflows
+from routers import chat, tickets, documents, analytics, auth, operations
+from routers import workflows, demo_admin
 from config import settings
 from services.monitoring import run_monitor
 from services.sla import run_sla
-from services.reconciliation import run_reconciliation
+
 from db.database import init_db
 from utils.vector_store import init_vector_store
 from utils.dataset_loader import load_datasets_on_startup
@@ -28,8 +28,7 @@ async def lifespan(app: FastAPI):
     jobs = [asyncio.create_task(run_sla())]
     if settings.MONITOR_ENABLED:
         jobs.append(asyncio.create_task(run_monitor()))
-    if settings.DEMO_CONTROLS_ENABLED:
-        jobs.append(asyncio.create_task(run_reconciliation()))
+
     try:
         yield
     finally:
@@ -54,6 +53,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(demo_admin.router, prefix="/api/desk")
 app.include_router(workflows.router, prefix="/api/workflows", tags=["workflows"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
@@ -61,7 +61,7 @@ app.include_router(tickets.router, prefix="/api/tickets", tags=["tickets"])
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
 app.include_router(analytics.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(operations.router, prefix="/api/operations", tags=["operations"])
-app.include_router(business.router, prefix="/api/business", tags=["business operations"])
+
 
 
 @app.get("/")

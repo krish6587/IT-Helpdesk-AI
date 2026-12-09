@@ -35,9 +35,10 @@ test('employee navigation includes health and incidents with staff views hidden'
   assert.doesNotMatch(html, /Business Operations|Manage Tickets|Analytics/)
 })
 
-test('engineer navigation includes business operations and ticket management', () => {
+test('engineer has tickets but no backup or payment controls', () => {
   const html = render(SidebarNavigation, { role: 'agent' })
-  assert.match(html, /Business Operations/)
+  assert.doesNotMatch(html, /Business Operations|Backup/)
+  assert.match(render(SidebarNavigation, { role: 'admin' }), /Backup &amp; Recovery/)
   assert.match(html, /Manage Tickets/)
   assert.doesNotMatch(html, /Analytics/)
 })

@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, ClipboardList, Laptop, Bell, UserPlus, ListChecks, History, Activity, Siren, BriefcaseBusiness, MessageSquare, Ticket, BarChart3, FileText, LogOut, Bot, Shield } from 'lucide-react'
+import { LayoutDashboard, ClipboardList, Laptop, Bell, UserPlus, ListChecks, History, Activity, Siren, MessageSquare, Ticket, BarChart3, FileText, LogOut, Bot, Shield } from 'lucide-react'
 import useAuthStore from '../store/authStore'
 import clsx from 'clsx'
 
@@ -17,7 +17,7 @@ const nav = [
   { to: '/my-tickets', icon: Ticket, label: 'My Tickets', roles: ['user', 'agent', 'admin', 'manager'] },
   { to: '/service-health', icon: Activity, label: 'Service Health', roles: ['user', 'agent', 'admin', 'manager'] },
   { to: '/incidents', icon: Siren, label: 'Incidents', roles: ['user', 'agent', 'admin', 'manager'] },
-  { to: '/business-operations', icon: BriefcaseBusiness, label: 'Business Operations', roles: ['agent', 'admin'] },
+  { to: '/backups', icon: History, label: 'Backup & Recovery', roles: ['admin'] },
   { to: '/tickets', icon: Ticket, label: 'Manage Tickets', roles: ['agent', 'admin'] },
   { to: '/analytics', icon: BarChart3, label: 'Analytics', roles: ['admin'] },
   { to: '/documents', icon: FileText, label: 'Knowledge Base', roles: ['agent', 'admin'] },
