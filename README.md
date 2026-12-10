@@ -1,462 +1,72 @@
-## Nexora enterprise service desk development
+# Nexora IT Helpdesk AI
 
-The enterprise development branch adds local service monitoring, grouped incident reports, synthetic payment reconciliation, and audited assistant lookups. See the [implementation plan](IMPLEMENTATION_PLAN.md), [development progress](PROGRESS.md), [Windows and Docker setup](INSTALLATION.md), and [demo guide](DEMO_GUIDE.md).
+**College major project by [Krish Kumar](https://github.com/krish6587)**
 
-<div align="center">
+[Open the hosted demo](https://it-helpdesk-ai-jy4r.onrender.com/login) · [Demo guide](DEMO_GUIDE.md) · [Architecture](ARCHITECTURE.md) · [API reference](API_DOCUMENTATION.md)
 
-#  IT Support Agent
+Nexora brings employee support, approvals and IT inventory into one service desk. An employee can ask a policy question, turn an unresolved issue into a ticket, or request equipment. Managers review requests and IT staff record what they delivered.
 
-### Multi-Agent RAG-Powered IT Support System
+## Try the demo
 
-A production-grade AI helpdesk built with **LangGraph**, **FastAPI**, **ChromaDB**, **PostgreSQL**, and **React**.  
-Four specialized AI agents collaborate to resolve IT issues, create tickets, and escalate when needed.
+Use fictional data. The hosted app may take a moment to wake up. Public registration creates a user account. An administrator assigns staff roles and departments under **People & Roles**.
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://postgresql.org)
-[![LangGraph](https://img.shields.io/badge/LangGraph-0.2-1C3C3C?logo=langchain&logoColor=white)](https://langchain-ai.github.io/langgraph/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docker.com)
+| Role | What to try |
+| --- | --- |
+| User | Ask the AI Assistant a question, create a ticket, request a laptop and view assigned assets. |
+| Manager | Review department requests, approve or reject eligible requests and track onboarding. Managers cannot approve their own requests. |
+| Agent | Investigate tickets, record a resolution and fulfil approved requests using available inventory. |
+| Admin | Manage roles, upload knowledge documents, maintain inventory, review the audit trail and restore missing assets. |
 
-</div>
+### Follow one issue from question to closure
 
----
+1. As admin, upload the [sample policies](demo-knowledge/) to the knowledge base. Configure Groq for generated answers.
+2. As a user, ask **How many annual leave days do Nexora employees get?** The sample policy gives full-time staff 18 paid days per calendar year.
+3. Try an unresolved issue such as a laptop that cannot connect to Wi-Fi. Select **Create support ticket** and submit the issue.
+4. As an agent, open **Manage Tickets**, record the fix and resolve the ticket.
+5. Return to **My Tickets** as the user. Rate the response and confirm closure, or reopen the ticket if the problem persists.
 
-##  Table of Contents
+### Explore the operating workflows
 
-- [Overview](#-overview)
-- [Architecture](#-architecture)
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Getting Started](#-getting-started)
-- [Docker Setup](#-docker-full-stack)
-- [Demo Credentials](#-demo-credentials)
-- [API Reference](#-api-reference)
-- [Project Structure](#-project-structure)
-- [Configuration](#-configuration)
-- [Datasets](#-datasets)
-- [Skills Demonstrated](#-skills-demonstrated)
-- [License](#-license)
+- **Employee onboarding** links a request to a registered employee. After approval, assigning a laptop and software licence to that employee can complete the matching checklist items. Email setup, workspace access, orientation and verification still need follow-up. Offboarding tracks access removal and asset returns.
+- **Service Health and Incidents** use simulated Attendance, Payroll, ERP, Orders and Notifications services. Three consecutive failed checks trigger a P2 incident. Use the demo controls to simulate a failure and recovery, then inspect the incident history. No real company services are affected.
+- **Backup & Recovery** previews an inventory snapshot and restores missing serial numbers as unassigned assets. Snapshots live in the same database and cover inventory only. A separate database backup is needed for disaster recovery.
 
----
+## Run locally with Docker
 
-##  Overview
+Install Git and Docker Desktop with Linux containers enabled. In PowerShell, run the following for a fresh checkout.
 
-IT Helpdesk AI is an intelligent support system that uses **Retrieval-Augmented Generation (RAG)** and a **multi-agent architecture** to provide accurate, context-aware IT support. Users can chat with the AI assistant, which automatically searches a knowledge base, generates step-by-step solutions, creates support tickets, and escalates complex issues to human agents.
-
-**Key Highlights:**
--  **4 specialized AI agents** orchestrated via LangGraph state machine
--  **RAG pipeline** with ChromaDB vector store (1000+ documents)
--  **Smart ticketing** with auto-escalation based on confidence scoring
--  **Real-time messaging** between agents/admins and users on tickets
--  **Role-based access control** (User, Agent, Admin)
--  **Groq-powered LLM** (Llama 3.3 70B) for fast inference
-
----
-
-##  Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        React Frontend                           │
-│              (Vite + Tailwind CSS + Zustand)                    │
-└─────────────────────────┬───────────────────────────────────────┘
-                          │ REST API
-┌─────────────────────────▼───────────────────────────────────────┐
-│                     FastAPI Backend                             │
-│            (JWT Auth · Async SQLAlchemy · CORS)                 │
-└─────────────────────────┬───────────────────────────────────────┘
-                          │
-┌─────────────────────────▼───────────────────────────────────────┐
-│                  LangGraph Orchestrator                         │
-│                                                                 │
-│   ┌──────────────┐   ┌─────────────────────┐   ┌────────────┐   │
-│      Retrieval           Troubleshooting           Ticket       │
-│      Agent        ──▶        Agent        ──▶     Agent        │
-│      (ChromaDB)            (Groq LLM)              (Auto)       │
-│   └──────────────┘   └─────────────────────┘   └────────────┘   │
-│                                                       │         │
-│                                              ┌────────▼───────┐ │
-│                                                 Summary Agent   │
-│                                                 (Reports)       │
-│                                              └────────────────┘ │
-└─────────────────────────────────────────────────────────────────┘
-                          │
-          ┌───────────────┼───────────────┐
-          ▼               ▼               ▼
-    ┌──────────┐   ┌──────────┐   ┌──────────┐
-    │PostgreSQL│   │ ChromaDB │   │  Redis   │
-    │  (Data)  │   │ (Vectors)│   │ (Cache)  │
-    └──────────┘   └──────────┘   └──────────┘
-```
-
-### Agent Workflow
-
-```
-User Query → Retrieval Agent → Troubleshooting Agent → [Ticket Agent?] → Response
-                  │                      │                     │
-                  ▼                      ▼                     ▼
-           Search ChromaDB       Generate answer        Create ticket if:
-           Compute confidence    with KB context         • User requested it
-           Return top docs       Detect escalation       • Confidence < 35%
-                                                         • High/Critical priority
-```
-
----
-
-##  Features
-
-###  AI Chat Interface
-- Multi-turn conversation with memory
-- Suggested prompts for common IT issues (VPN, email, passwords, printers)
-- Real-time confidence scores per response
-- Agent identification badge on each message
-- One-click support ticket creation from any conversation
-- Conversation summarizer generating structured incident reports
-
-###  RAG Pipeline
-- **ChromaDB** vector store with cosine similarity search
-- Pre-loaded with **1000 IT support documents** from HuggingFace datasets
-- Upload custom company knowledge base documents (`.txt`, `.md`, `.pdf`)
-- Automatic chunking + embedding with sentence-transformers
-- Fallback local KB if HuggingFace is unavailable
-
-###  Multi-Agent System (LangGraph)
-| Agent | Role | Details |
-|-------|------|---------|
-| **Retrieval Agent** | Knowledge search | Queries ChromaDB, computes similarity confidence |
-| **Troubleshooting Agent** | Solution generation | Uses Groq LLM (Llama 3.3 70B) with KB context + chat history |
-| **Ticket Agent** | Ticket creation | Auto-creates tickets, detects escalation triggers |
-| **Summary Agent** | Incident reports | Generates structured summaries of conversations |
-
-###  Ticket Management
-- Full ticket lifecycle: Open → In Progress → Resolved / Escalated / Closed
-- **Agent/Admin messaging** — write messages directly to users on their tickets
-- **User messaging** — users can reply and communicate with support staff
-- Real-time message thread with role badges and timestamps
-- Auto-escalation when AI confidence < 35% or priority is High/Critical
-
-###  Admin Dashboard
-- Analytics with interactive charts (Recharts)
-- KPI cards: total tickets, open, escalated, resolved
-- Knowledge base document management
-- Ticket filtering by status and priority
-
-###  Authentication & Authorization
-- JWT token-based authentication
-- Role-based access control: **User**, **Agent**, **Admin**
-- Persistent sessions with Zustand + localStorage
-- Password hashing with bcrypt
-
----
-
-##  Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| **Frontend** | React 18, Vite 5, Tailwind CSS 3, Zustand, React Router 6 |
-| **Backend** | FastAPI, Uvicorn, Pydantic, async SQLAlchemy |
-| **AI/ML** | LangGraph, LangChain, ChromaDB, Sentence Transformers |
-| **LLM** | Groq API (Llama 3.3 70B Versatile) |
-| **Database** | PostgreSQL 16 (asyncpg), ChromaDB (vectors) |
-| **Auth** | JWT (python-jose), bcrypt (passlib) |
-| **DevOps** | Docker, Docker Compose |
-| **Datasets** | HuggingFace Datasets |
-
----
-
-##  Getting Started
-
-### Prerequisites
-
-| Tool | Version | Purpose |
-|------|---------|---------|
-| **Python** | 3.11+ | Backend runtime |
-| **Node.js** | 20+ | Frontend build |
-| **Docker** | Latest | PostgreSQL database |
-| **Groq API Key** | — | LLM inference ([Get one free](https://console.groq.com)) |
-
-### Step 1: Clone the Repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/IT-Helpdesk-AI.git
+~~~powershell
+git clone https://github.com/krish6587/IT-Helpdesk-AI.git
 cd IT-Helpdesk-AI
-```
+Copy-Item .env.example .env
+~~~
 
-### Step 2: Start PostgreSQL (Docker)
+Set a random persistent `SECRET_KEY` in `.env`. Add `GROQ_API_KEY` for generative troubleshooting. Keep secrets out of Git. The simulated services and database lookups work without a Groq key.
 
-```bash
-docker-compose up -d postgres
-```
+~~~powershell
+docker compose up --build -d
+docker compose exec backend python seed.py
+docker compose exec backend python seed_workflows.py
+~~~
 
-> This starts PostgreSQL on port **5432** with database `helpdesk`.
+Open the [local service desk](http://localhost:3000) or [API explorer](http://localhost:8000/docs). Use seed accounts only in a local demo database. Run `docker compose down` to stop the stack and keep its named volumes.
 
-### Step 3: Backend Setup
+For an existing native Windows setup with dependencies installed in `backend/venv` and `frontend/node_modules`, run `Start-Demo.cmd` and open [port 3001](http://127.0.0.1:3001/login). The native API runs on port 8001.
 
-```bash
-cd backend
+## Inside the project
 
-# Create and configure environment file
-cp .env.example .env
-# Edit .env → Add your GROQ_API_KEY
-```
+| Layer | Implementation |
+| --- | --- |
+| Web app | React, Vite, Tailwind CSS, Zustand and React Router |
+| API | FastAPI, JWT authentication and role-based access checks |
+| Data | SQLAlchemy, Alembic and PostgreSQL |
+| AI assistant | LangGraph coordinates retrieval from ChromaDB and answer generation through Groq. |
+| Deployment | Docker Compose for local demos, Render and Neon PostgreSQL for the hosted app |
 
-```bash
-# Create virtual environment
-python -m venv venv
+See the [installation notes](INSTALLATION.md), [AI workflow](AI_WORKFLOW.md), [database schema](DATABASE_SCHEMA.md) and [project contributions](ORIGINAL_CONTRIBUTIONS.md).
 
-# Activate it
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
+## Ownership and permissions
 
-# Install dependencies
-pip install -r requirements.txt
-```
+Copyright © 2026 **Krish Kumar**. All rights reserved for my original contributions. See [LICENSE](LICENSE) for permissions and contact details.
 
-```bash
-# Seed demo users (run once)
-python seed.py
-
-# Start the backend server
-uvicorn main:app --reload --port 8000
-```
-
-The backend will:
-1.  Create all database tables automatically
-2.  Initialize ChromaDB vector store
-3.  Load 1000 IT support documents from HuggingFace
-4.  Start serving on `http://127.0.0.1:8000`
-
-### Step 4: Frontend Setup
-
-```bash
-# Open a new terminal
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start the dev server
-npm run dev
-```
-
-### Step 5: Open the App 
-
-```
-Frontend:  http://localhost:3000
-API Docs:  http://localhost:8000/docs
-Health:    http://localhost:8000/health
-```
-
----
-
-##  Docker (Full Stack)
-
-Run the entire stack with a single command:
-
-```bash
-# Configure environment
-cp backend/.env.example backend/.env
-# Edit backend/.env → Add your GROQ_API_KEY
-
-# Start all services (PostgreSQL + Backend + Frontend)
-docker-compose up --build
-
-# Optional: Include Kafka for event streaming
-docker-compose --profile kafka up --build
-```
-
-| Service | URL |
-|---------|-----|
-| Frontend | http://localhost:3000 |
-| Backend API | http://localhost:8000 |
-| Swagger Docs | http://localhost:8000/docs |
-| PostgreSQL | localhost:5432 |
-
----
-
-##  Demo Credentials
-
-After running `python seed.py`, use these accounts:
-
-| Role | Email | Password | Access |
-|------|-------|----------|--------|
-|  **Admin** | `admin@company.com` | `admin123` | Full access: Chat, Tickets, Analytics, KB, Messaging |
-|  **Agent** | `agent@company.com` | `agent123` | Chat, Ticket Management, KB, Messaging |
-|  **User** | `user@company.com` | `user123` | Chat, My Tickets, Reply to agents |
-
----
-
-##  API Reference
-
-### Authentication
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/auth/register` | Register a new user |
-| `POST` | `/api/auth/login` | Login (returns JWT token) |
-| `GET` | `/api/auth/me` | Get current user info |
-
-### Chat
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/chat/message` | Send message to AI assistant |
-| `GET` | `/api/chat/conversations` | List user conversations |
-| `GET` | `/api/chat/conversations/{id}/messages` | Get conversation messages |
-| `POST` | `/api/chat/conversations/{id}/summarize` | Generate incident report |
-| `DELETE` | `/api/chat/conversations/{id}` | Delete a conversation |
-
-### Tickets
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/tickets/` | List tickets (filtered by role) |
-| `GET` | `/api/tickets/{id}` | Get ticket detail with messages |
-| `PATCH` | `/api/tickets/{id}` | Update ticket status/priority |
-| `GET` | `/api/tickets/{id}/messages` | Get ticket message thread |
-| `POST` | `/api/tickets/{id}/messages` | Send message on a ticket |
-| `GET` | `/api/tickets/stats/summary` | Get ticket statistics |
-
-### Documents
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/documents/upload` | Upload KB document |
-| `GET` | `/api/documents/` | List knowledge base documents |
-| `GET` | `/api/documents/stats` | Get KB statistics |
-
-### Analytics
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/analytics/dashboard` | Dashboard data |
-
->  Full interactive API docs available at: **http://localhost:8000/docs**
-
----
-
-##  Project Structure
-
-```
-IT-Helpdesk-AI/
-│
-├── backend/
-│   ├── main.py                         # FastAPI app, lifespan, CORS, root endpoint
-│   ├── config.py                       # Pydantic settings (env-based config)
-│   ├── seed.py                         # Demo user seeder script
-│   ├── requirements.txt                # Python dependencies
-│   ├── Dockerfile                      # Backend container
-│   ├── .env.example                    # Environment template
-│   │
-│   ├── agents/                         #  AI Agent modules
-│   │   ├── orchestrator.py             # LangGraph StateGraph — routes query through agents
-│   │   ├── retrieval_agent.py          # Agent 1: ChromaDB similarity search
-│   │   ├── troubleshooting_agent.py    # Agent 2: Groq LLM solution generator
-│   │   ├── ticket_agent.py            # Agent 3: Auto ticket creation + escalation
-│   │   └── summary_agent.py           # Agent 4: Incident report generator
-│   │
-│   ├── routers/                        #  API route handlers
-│   │   ├── auth.py                     # Register, login, JWT
-│   │   ├── chat.py                     # Chat messaging, conversations
-│   │   ├── tickets.py                  # Ticket CRUD + messaging thread
-│   │   ├── documents.py                # Knowledge base upload/management
-│   │   └── analytics.py               # Dashboard analytics
-│   │
-│   ├── db/
-│   │   └── database.py                 # SQLAlchemy models (User, Ticket, Message, TicketMessage, etc.)
-│   │
-│   └── utils/
-│       ├── auth.py                     # JWT creation/verification, bcrypt hashing
-│       ├── llm_client.py              # Groq API client (OpenAI-compatible)
-│       ├── vector_store.py            # ChromaDB wrapper (init, query, add)
-│       └── dataset_loader.py          # HuggingFace dataset loader
-│
-├── frontend/
-│   ├── index.html                      # Entry HTML
-│   ├── package.json                    # Node dependencies
-│   ├── vite.config.js                  # Vite config (proxy to backend)
-│   ├── tailwind.config.js             # Tailwind theme (brand colors)
-│   ├── Dockerfile                      # Frontend container (nginx)
-│   │
-│   └── src/
-│       ├── main.jsx                    # React entry point
-│       ├── App.jsx                     # Router + auth guards
-│       ├── api.js                      # Axios API client
-│       ├── index.css                   # Global styles + animations
-│       │
-│       ├── pages/
-│       │   ├── LoginPage.jsx           # Login/Register UI
-│       │   ├── ChatPage.jsx            # AI chat interface
-│       │   ├── TicketsPage.jsx         # Agent/Admin ticket management + messaging
-│       │   ├── MyTicketsPage.jsx       # User ticket view + reply to agents
-│       │   ├── AnalyticsPage.jsx       # Admin analytics dashboard
-│       │   └── DocumentsPage.jsx       # Knowledge base management
-│       │
-│       ├── components/
-│       │   └── Layout.jsx              # Sidebar navigation + user info
-│       │
-│       └── store/
-│           └── authStore.js            # Zustand auth state (persisted)
-│
-├── docker-compose.yml                  # Full stack: PostgreSQL, Redis, Backend, Frontend
-├── .gitignore
-└── README.md
-```
-
----
-
-##  Configuration
-
-All configuration is managed via environment variables in `backend/.env`:
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection (async) | `postgresql+asyncpg://postgres:postgres@localhost:5432/helpdesk` |
-| `GROQ_API_KEY` | Groq API key for LLM | **required** |
-| `GROQ_MODEL` | LLM model name | `llama-3.3-70b-versatile` |
-| `LLM_PROVIDER` | LLM provider | `groq` |
-| `CHROMA_COLLECTION` | ChromaDB collection name | `helpdesk_kb` |
-| `SECRET_KEY` | JWT signing secret | (change in production) |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiry | `1440` (24 hours) |
-| `ESCALATION_THRESHOLD` | Confidence threshold for escalation | `0.70` |
-| `REDIS_URL` | Redis connection URL | `redis://localhost:6379` |
-| `KAFKA_ENABLED` | Enable Kafka event streaming | `False` |
-| `DEBUG` | Enable debug logging | `False` |
-
----
-
-##  Datasets
-
-This project uses real IT support datasets from HuggingFace for the knowledge base:
-
-| Dataset | Source | Size | Purpose |
-|---------|--------|------|---------|
-| [Bitext Customer Support LLM](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset) | HuggingFace | 500+ QA pairs | RAG knowledge base for customer support queries |
-| [IT Helpdesk Synthetic Tickets](https://huggingface.co/datasets/Console-AI/IT-helpdesk-synthetic-tickets) | HuggingFace | 500+ records | Ticket examples, categories, and resolution patterns |
-
-> Documents are automatically downloaded and embedded into ChromaDB on first startup.
-
----
-
-##  Skills Demonstrated
-
-This project showcases the following technical competencies:
-
-| Category | Skills |
-|----------|--------|
-| **AI/ML** | RAG, Multi-Agent Systems, LangGraph, Prompt Engineering, Confidence Scoring |
-| **Backend** | FastAPI, Async Python, SQLAlchemy ORM, JWT Auth, REST API Design |
-| **Frontend** | React 18, Vite, Tailwind CSS, Zustand State Management, React Router |
-| **Databases** | PostgreSQL (relational), ChromaDB (vector), Redis (caching) |
-| **LLM** | Groq API, OpenAI-compatible clients, Llama 3.3 70B |
-| **NLP** | Sentence Transformers, Embedding, Cosine Similarity |
-| **DevOps** | Docker, Docker Compose, Multi-service orchestration |
-| **Data** | HuggingFace Datasets, Data preprocessing, Vector embeddings |
-| **Security** | JWT tokens, bcrypt hashing, RBAC, CORS |
-| **Architecture** | Event-driven patterns, Agent orchestration, State machines |
-
-
-
-<div align="center">
-
-**Built with  using LangGraph, FastAPI, and React**
-
-</div>
+The project builds on earlier work by samir-j. The [original copyright notice and license](THIRD_PARTY_NOTICES.txt) remain applicable to that work.
